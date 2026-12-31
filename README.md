@@ -3,7 +3,7 @@
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=simorxb/gantry-crane)
 
 ## Summary
-This project builds an open-loop planar gantry crane plant in Simscape Multibody and cross-checks it against the same dynamics written as nonlinear ODEs in MATLAB. A cart force pulse (constant force, then drop to zero) drives the motion. The signals logged from the Multibody model and the ODE trajectories are compared on the same plot. No controller is closed yet: this repository starts from a verified plant that later control studies can reuse.
+This project builds an open-loop planar gantry crane plant in Simscape Multibody and cross-checks it against the same dynamics written as nonlinear ODEs in MATLAB. A cart force pulse (constant force, then drop to zero) drives the motion. The signals logged from the Multibody model and the ODE trajectories are compared on the same plot. The verified plant sits in its own file, `crane_plant.slx`, and the control studies reuse it. The first one is a PD on cart position (`crane_pd.slx`).
 
 ## Project Overview
 A gantry crane is a cart that moves horizontally while a suspended load swings. The swing couples into the cart motion, so any force step on the cart leaves residual sway after the force is removed. That underdamped load angle is the plant feature that anti-sway control has to handle.
@@ -59,7 +59,7 @@ Where:
 - **Outputs logged**: $t$, $F$, $x$, $\dot{x}$, $\theta$ (deg), written to `crane_step.csv`
 
 ## Simulink and Simscape Implementation
-The Multibody model `crane_open_loop.slx` moves in the world $XY$ plane with gravity $[0,~-g,~0]$. Both joints act along or about their own $Z$ axis. `RT_Rail_Align` rotates $+90°$ about $Y$, so the prismatic joint moves the cart along world $+X$. `RT_Revolute_Align` rotates $-90°$ about $Y$, undoing that rotation, so the revolute joint swings about world $+Z$. Positive $x$ and positive $\theta$ in the model therefore match the sign convention above. Cart force enters through a Simulink-PS converter; position, velocity, and angle leave through PS-Simulink converters. A very light cylindrical rod is included only for animation; the ODE neglects it.
+The crane is a subsystem reference, `crane_plant.slx`, shared by `crane_open_loop.slx` and `crane_pd.slx`. It moves in the world $XY$ plane with gravity $[0,~-g,~0]$. Both joints act along or about their own $Z$ axis. `RT_Rail_Align` rotates $+90°$ about $Y$, so the prismatic joint moves the cart along world $+X$. `RT_Revolute_Align` rotates $-90°$ about $Y$, undoing that rotation, so the revolute joint swings about world $+Z$. Positive $x$ and positive $\theta$ in the model therefore match the sign convention above. Cart force enters through a Simulink-PS converter; position, velocity, and angle leave through PS-Simulink converters. A very light cylindrical rod is included only for animation; the ODE neglects it.
 
 ### Solver settings
 - **Simscape Multibody**: `ode15s`, relative tolerance $10^{-6}$, absolute tolerance $10^{-9}$, max step 0.01 s
@@ -98,8 +98,14 @@ The Multibody model also carries the 1 g visualization rod, which the ODE leaves
 ## Files
 - **`crane_params.m`**: plant, pulse, and visualization parameters
 - **`crane_reference_ode.m`**: nonlinear ODE plant solved with `ode45`
-- **`crane_open_loop.slx`**: Simscape Multibody open-loop plant
+- **`crane_plant.slx`**: Simscape Multibody plant, referenced by both models below
+- **`crane_open_loop.slx`**: open-loop force pulse on the plant
 - **`run_step_response.m`**: runs Multibody + ODE, writes `crane_step.csv`, prints the largest difference, plots and exports both figures to `images/`
+- **`crane_pd_params.m`**: PD case. Loads `crane_params.m`, then sets cart friction to 1 N·s/m, the 3 m move and the gains
+- **`crane_pd.slx`**: PD on cart position, D on measured cart velocity
+- **`run_pd_response.m`**: runs the PD case with a 2 m and a 3 m rope, checks both against the ODE
+- **`search_pd_gains.m`**: grid search for the fastest gains that keep load overshoot under 10 cm
+- **`crane_load_metrics.m`**: load overshoot and settling time
 
 ## Author
 This project is developed by Simone Bertoni. Learn more about my work on my personal website - [Simone Bertoni - Control Lab](https://simonebertonilab.com/).

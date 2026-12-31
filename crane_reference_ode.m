@@ -6,7 +6,8 @@ function [t, F, x, v, theta_deg, extras] = crane_reference_ode(p)
 %   L*thdd + xdd*cos(th) + g*sin(th) + (c/(m*L))*thd = 0
 %
 % Force profile matches the Simulink Step block: F = F_step for t < t_step,
-% then F = 0 (drop to zero).
+% then F = 0 (drop to zero). Pass force = @(t, x, v) ... to use another force,
+% e.g. a feedback law on the cart.
 %
 % Sign convention: theta = 0 hangs straight down; theta > 0 means the load
 % is on the +x side of the pivot.
@@ -21,20 +22,25 @@ function [t, F, x, v, theta_deg, extras] = crane_reference_ode(p)
         p.F_step (1,1) double = 10
         p.t_step (1,1) double = 3
         p.t_stop (1,1) double = 40
+        p.force = []        % @(t, x, v) force on the cart [N]; empty = pulse
     end
 
     M = p.M; m = p.m; L = p.L; b = p.b; c = p.c; g = p.g;
     F_step = p.F_step; t_step = p.t_step; t_stop = p.t_stop;
+    force = p.force;
+    if isempty(force)
+        force = @(t, x, v) F_step * double(t < t_step);
+    end
 
     opts = odeset('RelTol', 1e-9, 'AbsTol', 1e-12);
-    odefun = @(t, y) localRhs(t, y, M, m, L, b, c, g, F_step, t_step);
+    odefun = @(t, y) localRhs(t, y, M, m, L, b, c, g, force);
     [t, y] = ode45(odefun, [0 t_stop], [0; 0; 0; 0], opts);
 
     x = y(:, 1);
     v = y(:, 2);
     theta = y(:, 3);
     theta_deg = theta * (180/pi);
-    F = F_step * double(t < t_step);
+    F = arrayfun(force, t, x, v);
 
     extras = struct();
     extras.omega = y(:, 4);
@@ -42,11 +48,11 @@ function [t, F, x, v, theta_deg, extras] = crane_reference_ode(p)
     extras.eigs = eig(extras.A_lin);
 end
 
-function dydt = localRhs(t, y, M, m, L, b, c, g, F_step, t_step)
+function dydt = localRhs(t, y, M, m, L, b, c, g, force)
     xd = y(2);
     th = y(3);
     thd = y(4);
-    F = F_step * double(t < t_step);
+    F = force(t, y(1), xd);
 
     % Unknowns: [xdd; thdd]
     A = [(M + m), m * L * cos(th); ...
