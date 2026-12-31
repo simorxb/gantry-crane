@@ -3,7 +3,8 @@
 % Uses crane_pd.slx, which references the same plant file (crane_plant.slx)
 % as the open-loop model. Runs the nominal rope and a 3 m rope with the same
 % gains, checks both against crane_reference_ode, prints overshoot, settling
-% time and peak force, and exports a figure to images/.
+% time and peak force, and exports to images/: both ropes (pd_response.png),
+% nominal rope only (pd_nominal.png), load only (pd_rope_comparison.png).
 
 clearvars;
 close all;
@@ -42,37 +43,52 @@ for k = 1:numel(ropes)
 end
 L = ropes(1);
 
-%% Figure: load position (full and zoomed on the band), cart position, force
+%% Figures: load (full, and zoomed on the band), cart position, force
 imgDir = fullfile(thisDir, 'images');
 if ~exist(imgDir, 'dir')
     mkdir(imgDir);
 end
-fontSize = 16;
-fig = figure('Name', 'Gantry crane: cart PD', 'Color', 'w', 'Position', [100 100 1400 1000]);
-tl = tiledlayout(4, 1, 'TileSpacing', 'compact', 'Padding', 'loose');
-title(tl, sprintf('Cart PD, %.0f m move: K_p = %.1f N/m, K_d = %.0f N s/m', x_ref, Kp, Kd), ...
-    'FontSize', fontSize + 2);
-names = {'x_load', 'x_load', 'x', 'F'};
-labels = {'load [m]', 'load, zoom [m]', 'cart [m]', 'F [N]'};
-limits = {[0 3.5], x_ref + 3 * [-band band], [0 3.5], [-5 15]};
-for i = 1:4
-    nexttile;
-    plot(res(1).t, res(1).(names{i}), 'b-', 'LineWidth', 2); hold on;
-    plot(res(2).t, res(2).(names{i}), 'r--', 'LineWidth', 2);
-    if i <= 2
-        yline(x_ref + [-band band], 'k:', 'LineWidth', 1.5);
+spec = struct('Kp', Kp, 'Kd', Kd, 'x_ref', x_ref, 'band', band);
+plotRuns(res, ropes, spec, 1:4, fullfile(imgDir, 'pd_response.png'));
+plotRuns(res(1), ropes(1), spec, [1 2 4], fullfile(imgDir, 'pd_nominal.png'));
+plotRuns(res, ropes, spec, 1:2, fullfile(imgDir, 'pd_rope_comparison.png'));
+
+function plotRuns(res, ropes, spec, rows, file)
+    % One line per rope, one tile per entry in rows, band drawn on the load.
+    x_ref = spec.x_ref;
+    band = spec.band;
+    fontSize = 20 - 4 * (numel(rows) > 3);   % smaller text when tiles are short
+    fig = figure('Name', 'Gantry crane: cart PD', 'Color', 'w', ...
+        'Position', [100 100 1400 200 + 200 * numel(rows)]);
+    tl = tiledlayout(numel(rows), 1, 'TileSpacing', 'compact', 'Padding', 'loose');
+    title(tl, sprintf('Cart PD, %.0f m move: K_p = %.1f N/m, K_d = %.0f N s/m', ...
+        x_ref, spec.Kp, spec.Kd), 'FontSize', fontSize + 2);
+    names = {'x_load', 'x_load', 'x', 'F'};
+    labels = {'load [m]', 'zoom [m]', 'cart [m]', 'F [N]'};
+    limits = {[0 3.5], x_ref + 3 * [-band band], [0 3.5], [-5 15]};
+    styles = {'b-', 'r--'};
+    for i = rows
+        nexttile;
+        hold on;
+        for k = 1:numel(res)
+            plot(res(k).t, res(k).(names{i}), styles{k}, 'LineWidth', 2);
+        end
+        if i <= 2
+            yline(x_ref + [-band band], 'k:', 'LineWidth', 1.5);
+        end
+        if i == rows(1)
+            lg = legend([compose('%.0f m rope', ropes), sprintf('\\pm%.0f cm', 100 * band)]);
+            lg.Layout.Tile = 'east';
+        end
+        ylabel(labels{i});
+        ylim(limits{i});
+        grid on;
+        box on;
     end
-    if i == 1
-        lg = legend(sprintf('%.0f m rope', ropes(1)), sprintf('%.0f m rope', ropes(2)), ...
-            sprintf('\\pm%.0f cm', 100 * band));
-        lg.Layout.Tile = 'east';
-    end
-    ylabel(labels{i});
-    ylim(limits{i});
-    grid on;
+    xlabel('t [s]');
+    ax = findall(fig, 'Type', 'axes');
+    set(ax, 'FontSize', fontSize);
+    linkaxes(ax, 'x');
+    xlim([0 20]);
+    exportgraphics(fig, file, 'Resolution', 150);
 end
-xlabel('t [s]');
-set(findall(fig, 'Type', 'axes'), 'FontSize', fontSize);
-linkaxes(findall(fig, 'Type', 'axes'), 'x');
-xlim([0 20]);
-exportgraphics(fig, fullfile(imgDir, 'pd_response.png'), 'Resolution', 150);

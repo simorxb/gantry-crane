@@ -146,6 +146,8 @@ Substituting $F$ in the cart equation, $b$ and $K_d$ only appear as the sum $b +
 ### Grid search
 `search_pd_gains.m` simulates the 3 m move for each pair of gains, discards the pairs with more than 10 cm of load overshoot, and keeps the fastest. A coarse grid covers $K_p$ from 1 to 15 N/m and $K_d$ from 0 to 40 N·s/m, then a finer grid refines around the best point.
 
+The script also exports `images/pd_grid_search.png`, a map of the settling time over both grids, with the pairs above the overshoot limit in grey. The settling time comes in bands: it jumps by 2 to 3 s from one to the next, because each band is one more sway swing (period 2.6 s) that dips more than 10 cm below the target. The fastest band runs along the overshoot limit.
+
 The fastest pair, $K_p = 4.6$ and $K_d = 11.5$, settles in 6.78 s but sits right on the 10 cm limit. The gains used are backed off slightly for margin.
 
 ### Controller Parameters
@@ -157,7 +159,7 @@ The fastest pair, $K_p = 4.6$ and $K_d = 11.5$, settles in 6.78 s but sits right
 Run `run_pd_response.m`. It:
 - simulates `crane_pd.slx` with a 2 m and a 3 m rope, using the same gains
 - prints load overshoot, settling time, peak force, and the largest load position difference from the ODE
-- exports the figure `images/pd_response.png`
+- exports three figures to `images/`: `pd_response.png` (both ropes, all signals), `pd_nominal.png` (2 m rope only), `pd_rope_comparison.png` (load position, both ropes)
 
 ## Results and Performance
 
@@ -181,8 +183,8 @@ The Multibody and ODE load positions agree within 0.2 mm in both runs.
 ## Files
 - **`crane_pd_params.m`**: loads `crane_params.m`, then sets the cart friction, the move, and the gains
 - **`crane_pd.slx`**: PD loop around `crane_plant.slx`
-- **`search_pd_gains.m`**: grid search on the ODE
-- **`run_pd_response.m`**: runs both ropes, compares with the ODE, plots
+- **`search_pd_gains.m`**: grid search on the ODE, plots the settling time map
+- **`run_pd_response.m`**: runs both ropes, compares with the ODE, plots and exports the figures to `images/`
 - **`crane_load_metrics.m`**: load overshoot and settling time
 
 ## Author
